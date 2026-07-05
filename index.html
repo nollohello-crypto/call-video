@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ring — call one other person</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #10141f;
+    --surface: #1b2233;
+    --surface-hover: #232c42;
+    --border: #2a3348;
+    --accent-warm: #e8a54b;
+    --accent-warm-dim: #7a5a2c;
+    --accent-cool: #5fa8d3;
+    --danger: #e2574c;
+    --text-primary: #edeff5;
+    --text-muted: #8b93a7;
+    --font-display: "Fraunces", serif;
+    --font-body: "Inter", -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    font-family: var(--font-body);
+    border: none;
+    cursor: pointer;
+  }
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent-cool);
+    outline-offset: 2px;
+  }
+
+  /* ---------- JOIN SCREEN ---------- */
+
+  #joinScreen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #joinScreen::before {
+    content: "";
+    position: absolute;
+    width: 640px;
+    height: 640px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(232,165,75,0.16), transparent 70%);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .join-card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 400px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 32px;
+  }
+
+  .brand {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 34px;
+    margin: 0 0 4px;
+    letter-spacing: -0.01em;
+  }
+
+  .tagline {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin: 0 0 32px;
+  }
+
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+
+  .field {
+    margin-bottom: 20px;
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text-primary);
+    font-size: 15px;
+    font-family: var(--font-body);
+  }
+
+  .field input::placeholder { color: var(--text-muted); }
+
+  .room-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .room-row input {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .icon-btn {
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    width: 44px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    transition: background 0.15s, color 0.15s;
+  }
+  .icon-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+  .primary-btn {
+    width: 100%;
+    background: var(--accent-warm);
+    color: #1a1206;
+    font-weight: 600;
+    font-size: 15px;
+    padding: 13px;
+    border-radius: 10px;
+    margin-top: 8px;
+    transition: filter 0.15s;
+  }
+  .primary-btn:hover { filter: brightness(1.08); }
+  .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .invite-link {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--accent-cool);
+    background: rgba(95,168,211,0.08);
+    border: 1px solid rgba(95,168,211,0.25);
+    border-radius: 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+  }
+  .invite-link.visible { display: flex; }
+
+  /* ---------- CALL SCREEN ---------- */
+
+  #callScreen {
+    display: none;
+    height: 100vh;
+    position: relative;
+    background: #000;
+  }
+  #callScreen.active { display: block; }
+
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    background: #05070c;
+  }
+
+  #remoteVideo { width: 100%; height: 100%; }
+
+  .pip {
+    position: absolute;
+    bottom: 100px;
+    right: 20px;
+    width: 130px;
+    height: 174px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.15);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    z-index: 5;
+  }
+
+  .topbar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 5;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.5), transparent);
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(27,34,51,0.85);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-warm);
+  }
+  .status-dot.connected { background: #5cc98a; }
+  .status-dot.pulsing { animation: pulse-dot 1.4s ease-in-out infinite; }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  .room-tag {
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+  }
+
+  /* ripple / waiting state */
+  .waiting-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    z-index: 4;
+    background: var(--bg-deep);
+  }
+
+  .ripple-wrap {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ripple-ring {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 2px solid var(--accent-warm);
+    opacity: 0;
+    animation: ripple 2.4s ease-out infinite;
+  }
+  .ripple-ring:nth-child(2) { animation-delay: 0.8s; }
+  .ripple-ring:nth-child(3) { animation-delay: 1.6s; }
+
+  @keyframes ripple {
+    0% { transform: scale(0.4); opacity: 0.7; }
+    100% { transform: scale(1.4); opacity: 0; }
+  }
+
+  .ripple-core {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-size: 20px;
+    z-index: 1;
+  }
+
+  .waiting-text {
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  /* controls */
+  .controls {
+    position: absolute;
+    bottom: 24px;
+    left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    z-index: 5;
+  }
+
+  .ctrl-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: rgba(27,34,51,0.9);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+  }
+  .ctrl-btn:hover { background: var(--surface-hover); }
+  .ctrl-btn.off { background: var(--accent-warm-dim); color: var(--accent-warm); }
+  .ctrl-btn.leave { background: var(--danger); }
+  .ctrl-btn.leave:hover { filter: brightness(1.1); }
+
+  .toast {
+    position: absolute;
+    top: 76px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(27,34,51,0.95);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+    z-index: 6;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.visible { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ripple-ring, .status-dot.pulsing { animation: none; }
+  }
+
+  @media (max-width: 480px) {
+    .pip { width: 90px; height: 120px; bottom: 90px; right: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<section id="joinScreen">
+  <div class="join-card">
+    <p class="brand">Ring.</p>
+    <p class="tagline">A direct line to one other person.</p>
+
+    <div class="field">
+      <label class="field-label" for="nameInput">Your name</label>
+      <input id="nameInput" type="text" placeholder="e.g. Sam" maxlength="24" autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="roomInput">Room code</label>
+      <div class="room-row">
+        <input id="roomInput" type="text" placeholder="ABC123" maxlength="6" autocomplete="off">
+        <button class="icon-btn" id="shuffleBtn" title="Generate a new code" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <button class="primary-btn" id="joinBtn" type="button">Join the call</button>
+
+    <div class="invite-link" id="inviteLink">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <span id="inviteLinkText">Copy invite link for this room</span>
+    </div>
+  </div>
+</section>
+
+<section id="callScreen">
+  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="localVideo" class="pip" autoplay playsinline muted></video>
+
+  <div class="waiting-overlay" id="waitingOverlay">
+    <div class="ripple-wrap">
+      <div class="ripple-ring"></div>
+      <div class="ripple-ring"></div>
+      <div class="ripple-ring"></div>
+      <div class="ripple-core">📞</div>
+    </div>
+    <p class="waiting-text" id="waitingText">Waiting for someone to join room <span id="waitingRoomCode"></span>…</p>
+  </div>
+
+  <div class="topbar">
+    <div class="status-pill">
+      <span class="status-dot pulsing" id="statusDot"></span>
+      <span id="statusText">Connecting…</span>
+      <span class="room-tag" id="roomTag"></span>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="controls">
+    <button class="ctrl-btn" id="micBtn" title="Mute microphone" type="button">
+      <svg id="micIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+    </button>
+    <button class="ctrl-btn" id="camBtn" title="Turn off camera" type="button">
+      <svg id="camIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+    </button>
+    <button class="ctrl-btn" id="linkBtn" title="Copy invite link" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    </button>
+    <button class="ctrl-btn leave" id="leaveBtn" title="Leave call" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72a1 1 0 0 0-.66 1.11l.3 1.9a1 1 0 0 0 .79.82c.85.17 1.73.26 2.63.28l.5 1.5a1 1 0 0 0 1.14.68c1.8-.32 3.5-1.02 5-2.05a1 1 0 0 0 .25-1.4c-.5-.7-1.05-1.35-1.66-1.94a1 1 0 0 0-1.1-.2c-.34.14-.67.3-1 .47a10.6 10.6 0 0 0-1.6-1.9z" transform="rotate(135 12 12)"/></svg>
+    </button>
+  </div>
+</section>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"
+        onerror="document.getElementById('joinScreen').innerHTML='<p style=color:#e2574c;padding:24px>Could not load socket.io.js — check your internet connection or that you are visiting this page through http://, not by opening the file directly.</p>'">
+</script>
+<script>
+if (typeof io === 'undefined') {
+  throw new Error('socket.io client failed to load.');
+}
+
+const socket = io();
+
+// ---- elements ----
+const joinScreen = document.getElementById('joinScreen');
+const callScreen = document.getElementById('callScreen');
+const nameInput = document.getElementById('nameInput');
+const roomInput = document.getElementById('roomInput');
+const shuffleBtn = document.getElementById('shuffleBtn');
+const joinBtn = document.getElementById('joinBtn');
+const inviteLink = document.getElementById('inviteLink');
+const inviteLinkText = document.getElementById('inviteLinkText');
+
+const localVideo = document.getElementById('localVideo');
+const remoteVideo = document.getElementById('remoteVideo');
+const waitingOverlay = document.getElementById('waitingOverlay');
+const waitingRoomCode = document.getElementById('waitingRoomCode');
+const statusDot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+const roomTag = document.getElementById('roomTag');
+const toast = document.getElementById('toast');
+
+const micBtn = document.getElementById('micBtn');
+const micIcon = document.getElementById('micIcon');
+const camBtn = document.getElementById('camBtn');
+const camIcon = document.getElementById('camIcon');
+const linkBtn = document.getElementById('linkBtn');
+const leaveBtn = document.getElementById('leaveBtn');
+
+// ---- state ----
+let localStream = null;
+let pc = null;
+let currentRoom = null;
+let remotePeerSid = null;
+let micOn = true;
+let camOn = true;
+
+const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+function randomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('visible');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toast.classList.remove('visible'), 2200);
+}
+
+function inviteUrl(room) {
+  const url = new URL(window.location.href);
+  url.search = '?room=' + room;
+  return url.toString();
+}
+
+function copyText(text, successMsg) {
+  navigator.clipboard.writeText(text).then(() => showToast(successMsg));
+}
+
+// prefill room code from ?room= link, or generate one
+const params = new URLSearchParams(window.location.search);
+roomInput.value = (params.get('room') || randomCode()).toUpperCase();
+updateInviteLinkPreview();
+
+shuffleBtn.onclick = () => {
+  roomInput.value = randomCode();
+  updateInviteLinkPreview();
+};
+roomInput.oninput = () => {
+  roomInput.value = roomInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  updateInviteLinkPreview();
+};
+
+function updateInviteLinkPreview() {
+  if (roomInput.value.length === 6) {
+    inviteLink.classList.add('visible');
+  } else {
+    inviteLink.classList.remove('visible');
+  }
+}
+
+inviteLink.onclick = () => copyText(inviteUrl(roomInput.value), 'Invite link copied');
+
+// ---- join flow ----
+joinBtn.onclick = async () => {
+  const room = roomInput.value.trim();
+  if (room.length !== 6) { showToast('Room code needs 6 characters'); return; }
+
+  joinBtn.disabled = true;
+  joinBtn.textContent = 'Asking for camera access…';
+
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  } catch (err) {
+    showToast('Camera/microphone access was blocked');
+    joinBtn.disabled = false;
+    joinBtn.textContent = 'Join the call';
+    return;
+  }
+
+  localVideo.srcObject = localStream;
+  currentRoom = room;
+  roomTag.textContent = room;
+  waitingRoomCode.textContent = room;
+
+  joinScreen.style.display = 'none';
+  callScreen.classList.add('active');
+  setStatus('connecting', 'Connecting…');
+
+  socket.emit('join', { room: currentRoom, name: nameInput.value.trim() || 'Someone' });
+};
+
+function setStatus(kind, text) {
+  statusText.textContent = text;
+  statusDot.classList.remove('connected', 'pulsing');
+  if (kind === 'connected') {
+    statusDot.classList.add('connected');
+  } else {
+    statusDot.classList.add('pulsing');
+  }
+}
+
+function createPeerConnection(targetSid) {
+  const connection = new RTCPeerConnection(rtcConfig);
+
+  localStream.getTracks().forEach(track => connection.addTrack(track, localStream));
+
+  connection.onicecandidate = (event) => {
+    if (event.candidate) {
+      socket.emit('signal', { target: targetSid, payload: { type: 'ice-candidate', candidate: event.candidate } });
+    }
+  };
+
+  connection.ontrack = (event) => {
+    remoteVideo.srcObject = event.streams[0];
+    waitingOverlay.style.display = 'none';
+    setStatus('connected', 'Connected');
+  };
+
+  connection.onconnectionstatechange = () => {
+    if (connection.connectionState === 'disconnected' || connection.connectionState === 'failed') {
+      setStatus('connecting', 'Reconnecting…');
+    }
+  };
+
+  return connection;
+}
+
+socket.on('joined', (data) => {
+  if (data.peers && data.peers.length > 0) {
+    remotePeerSid = data.peers[0];
+  }
+});
+
+socket.on('peer-joined', async (data) => {
+  remotePeerSid = data.sid;
+  showToast((data.name || 'Someone') + ' joined');
+  pc = createPeerConnection(remotePeerSid);
+
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  socket.emit('signal', { target: remotePeerSid, payload: { type: 'offer', sdp: offer } });
+});
+
+socket.on('signal', async (data) => {
+  const { sender, payload } = data;
+
+  if (payload.type === 'offer') {
+    remotePeerSid = sender;
+    pc = createPeerConnection(remotePeerSid);
+    await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    socket.emit('signal', { target: remotePeerSid, payload: { type: 'answer', sdp: answer } });
+
+  } else if (payload.type === 'answer') {
+    await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+
+  } else if (payload.type === 'ice-candidate') {
+    if (pc) {
+      try { await pc.addIceCandidate(payload.candidate); } catch (e) { console.error(e); }
+    }
+  }
+});
+
+socket.on('peer-left', () => {
+  showToast('The other person left');
+  waitingOverlay.style.display = 'flex';
+  setStatus('connecting', 'Waiting for someone to join…');
+  if (pc) { pc.close(); pc = null; }
+  remoteVideo.srcObject = null;
+});
+
+// ---- controls ----
+micBtn.onclick = () => {
+  micOn = !micOn;
+  localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+  micBtn.classList.toggle('off', !micOn);
+  micIcon.innerHTML = micOn
+    ? '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>'
+    : '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 .18 1"/><path d="M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M19 10v2a7 7 0 0 1-.11 1.23"/><path d="M12 19v4"/><line x1="8" y1="23" x2="16" y2="23"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  micBtn.title = micOn ? 'Mute microphone' : 'Unmute microphone';
+};
+
+camBtn.onclick = () => {
+  camOn = !camOn;
+  localStream.getVideoTracks().forEach(t => t.enabled = camOn);
+  camBtn.classList.toggle('off', !camOn);
+  camIcon.innerHTML = camOn
+    ? '<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>'
+    : '<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  camBtn.title = camOn ? 'Turn off camera' : 'Turn on camera';
+};
+
+linkBtn.onclick = () => copyText(inviteUrl(currentRoom), 'Invite link copied');
+
+leaveBtn.onclick = () => {
+  window.location.href = window.location.pathname;
+};
+</script>
+
+</body>
+</html>
